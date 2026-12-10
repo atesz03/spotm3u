@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+m3u_output/
+*.m3u
+*.m3u8
+.DS_Store
+Thumbs.db
+@eaDir/

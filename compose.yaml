@@ -1,0 +1,12 @@
+services:
+  spotm3u:
+    build: .
+    container_name: spotm3u
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./m3u_output:/m3u_output
+    environment:
+      - TZ=UTC
+      - M3U_OUTPUT_DIR=/m3u_output
+    restart: unless-stopped

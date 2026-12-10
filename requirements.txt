@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+spotifyscraper>=3.4.0
+httpx
+packaging

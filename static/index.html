@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpotM3U — Spotify to M3U</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1a1e26;
+      --panel-alt: #222733;
+      --border: #2e3444;
+      --text: #eef1f7;
+      --muted: #9aa3b5;
+      --accent: #1db954;
+      --accent-hover: #1ed760;
+      --nas: #2563eb;
+      --nas-hover: #3b82f6;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+      margin-bottom: 20px; padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .update-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.8rem; padding: 4px 10px; border-radius: 999px;
+      background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.ok { color: var(--accent); border-color: rgba(29,185,84,.4); }
+    .badge.warn { color: var(--warn); border-color: rgba(245,158,11,.5); }
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 16px;
+    }
+    .tab {
+      padding: 10px 18px; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+      font-weight: 600; font-size: 0.95rem;
+    }
+    .tab.active {
+      background: var(--accent); color: #09140d; border-color: var(--accent);
+    }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .ruler-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    }
+    .ruler-row label { font-weight: 600; font-size: 0.92rem; }
+    input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--accent); }
+    input[type="number"], input[type="text"], select, textarea {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: 0.94rem;
+    }
+    input[type="number"] { width: 84px; text-align: center; }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, Consolas, monospace; resize: vertical; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row input[type="text"] { flex: 1; min-width: 220px; }
+    button {
+      background: var(--accent); color: #09140d; border: none; border-radius: 8px;
+      padding: 9px 16px; font-weight: 600; font-size: 0.92rem; cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.nas {
+      background: var(--nas); color: #ffffff;
+    }
+    button.nas:hover { background: var(--nas-hover); }
+    button.secondary {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+    }
+    button.secondary:hover { border-color: var(--muted); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .hint { color: var(--muted); font-size: 0.83rem; margin-top: 8px; }
+    .status { margin: 12px 0; font-size: 0.9rem; color: var(--muted); }
+    .status.ok { color: var(--accent); }
+    .status.err { color: var(--err); }
+    .grid { display: grid; gap: 12px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .card-top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .cover {
+      width: 64px; height: 64px; border-radius: 8px; object-fit: cover;
+      background: var(--panel-alt); flex-shrink: 0;
+    }
+    .meta { flex: 1; min-width: 200px; }
+    .meta h3 { margin: 0 0 4px; font-size: 1.02rem; }
+    .meta .info { color: var(--muted); font-size: 0.85rem; }
+    .meta a { color: var(--accent); text-decoration: none; font-size: 0.83rem; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .card-msg { margin-top: 10px; font-size: 0.85rem; }
+    .card-msg.ok { color: var(--accent); }
+    .card-msg.err { color: var(--err); }
+    .preview {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      max-height: 280px; overflow-y: auto; font-size: 0.86rem;
+    }
+    .preview ol { margin: 6px 0 0; padding-left: 22px; }
+    .preview li { padding: 2px 0; color: var(--text); }
+    .preview .dur { color: var(--muted); font-size: 0.8rem; margin-left: 6px; }
+    .hidden { display: none; }
+    .update-note {
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>SpotM3U</h1>
+        <div class="sub">Export public Spotify playlists to Extended M3U</div>
+      </div>
+      <div class="update-box">
+        <span id="versionBadge" class="badge">SpotifyScraper: loading…</span>
+        <button id="checkUpdateBtn" class="secondary" type="button">Check for updates</button>
+      </div>
+    </header>
+
+    <div id="updateBanner" class="update-note hidden"></div>
+
+    <!-- Track Limit Ruler (shared export setting) -->
+    <div class="panel">
+      <div class="ruler-row">
+        <label for="limitRange">M3U Track Cap:</label>
+        <input id="limitRange" type="range" min="5" max="250" step="5" value="50" />
+        <input id="limitNumber" type="number" min="1" max="5000" value="50" />
+        <label style="font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+          <input id="allTracksToggle" type="checkbox" />
+          All tracks
+        </label>
+      </div>
+      <div id="limitHint" class="hint">
+        Exports up to <strong>50</strong> tracks per playlist (if the playlist has fewer, all available tracks are exported).
+      </div>
+    </div>
+
+    <!-- Two Clean Separate Modes -->
+    <div class="tabs">
+      <button id="tabSearch" class="tab active" type="button">Search Spotify</button>
+      <button id="tabUrls" class="tab" type="button">Paste URLs</button>
+    </div>
+
+    <!-- MODE 1: SEARCH -->
+    <section id="modeSearch">
+      <div class="panel">
+        <form id="searchForm" class="row">
+          <input id="searchInput" type="text" placeholder="Search community playlists (e.g. roadtrip 2000-2026)…" required />
+          <select id="resultCount" title="Search results">
+            <option value="10">10 results</option>
+            <option value="20" selected>20 results</option>
+            <option value="30">30 results</option>
+          </select>
+          <button id="searchBtn" type="submit">Search</button>
+        </form>
+      </div>
+      <div id="searchStatus" class="status"></div>
+      <div id="searchResults" class="grid"></div>
+    </section>
+
+    <!-- MODE 2: PASTE URLS -->
+    <section id="modeUrls" class="hidden">
+      <div class="panel">
+        <textarea id="urlsInput" placeholder="Paste one Spotify playlist URL per line&#10;https://open.spotify.com/playlist/6DHD12EjGlRV9u5qlcnn4M"></textarea>
+        <div class="row" style="margin-top: 10px; justify-content: space-between;">
+          <div class="row">
+            <button id="loadUrlsBtn" type="button">Load Playlists</button>
+            <button id="saveAllNasBtn" class="nas hidden" type="button">Save All to NAS</button>
+            <button id="downloadZipBtn" class="secondary hidden" type="button">Download All (.zip)</button>
+          </div>
+          <button id="clearUrlsBtn" class="secondary" type="button">Clear</button>
+        </div>
+      </div>
+      <div id="urlsStatus" class="status"></div>
+      <div id="urlsResults" class="grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const limitRange = document.getElementById("limitRange");
+    const limitNumber = document.getElementById("limitNumber");
+    const allTracksToggle = document.getElementById("allTracksToggle");
+    const limitHint = document.getElementById("limitHint");
+
+    let loadedUrlIds = [];
+
+    function getActiveLimit() {
+      if (allTracksToggle.checked) return 0;
+      const val = parseInt(limitNumber.value, 10);
+      return Number.isFinite(val) && val > 0 ? val : 50;
+    }
+
+    function updateLimitUI() {
+      const all = allTracksToggle.checked;
+      limitRange.disabled = all;
+      limitNumber.disabled = all;
+      if (all) {
+        limitHint.innerHTML = "Exports <strong>all tracks</strong> from each playlist.";
+      } else {
+        const cap = getActiveLimit();
+        limitHint.innerHTML = `Exports up to <strong>${cap}</strong> tracks per playlist (if the playlist has fewer, all available tracks are exported).`;
+      }
+    }
+
+    limitRange.addEventListener("input", () => {
+      limitNumber.value = limitRange.value;
+      updateLimitUI();
+    });
+    limitNumber.addEventListener("input", () => {
+      const v = parseInt(limitNumber.value, 10);
+      if (Number.isFinite(v)) limitRange.value = Math.min(250, Math.max(5, v));
+      updateLimitUI();
+    });
+    allTracksToggle.addEventListener("change", updateLimitUI);
+
+    // Tab switching
+    const tabSearch = document.getElementById("tabSearch");
+    const tabUrls = document.getElementById("tabUrls");
+    const modeSearch = document.getElementById("modeSearch");
+    const modeUrls = document.getElementById("modeUrls");
+
+    tabSearch.addEventListener("click", () => {
+      tabSearch.classList.add("active");
+      tabUrls.classList.remove("active");
+      modeSearch.classList.remove("hidden");
+      modeUrls.classList.add("hidden");
+    });
+
+    tabUrls.addEventListener("click", () => {
+      tabUrls.classList.add("active");
+      tabSearch.classList.remove("active");
+      modeUrls.classList.remove("hidden");
+      modeSearch.classList.add("hidden");
+    });
+
+    // Version + Update check
+    const versionBadge = document.getElementById("versionBadge");
+    const checkUpdateBtn = document.getElementById("checkUpdateBtn");
+    const updateBanner = document.getElementById("updateBanner");
+
+    async function loadVersion() {
+      try {
+        const r = await fetch("/api/version");
+        const data = await r.json();
+        versionBadge.textContent = `SpotifyScraper v${data.installed}`;
+      } catch {
+        versionBadge.textContent = "SpotifyScraper: unknown";
+      }
+    }
+    loadVersion();
+
+    checkUpdateBtn.addEventListener("click", async () => {
+      checkUpdateBtn.disabled = true;
+      checkUpdateBtn.textContent = "Checking…";
+      updateBanner.classList.add("hidden");
+      try {
+        const r = await fetch("/api/check-update");
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Check failed");
+        if (data.update_available) {
+          versionBadge.className = "badge warn";
+          versionBadge.textContent = `v${data.installed} → v${data.latest} available`;
+          updateBanner.innerHTML =
+            `<strong>Update available:</strong> SpotifyScraper <code>${data.latest}</code> is on PyPI (installed: <code>${data.installed}</code>). ` +
+            `To update, rebuild the <code>spotm3u</code> container with <code>--no-cache</code>.`;
+          updateBanner.classList.remove("hidden");
+        } else {
+          versionBadge.className = "badge ok";
+          versionBadge.textContent = `SpotifyScraper v${data.installed} (up to date)`;
+        }
+      } catch (err) {
+        updateBanner.textContent = `Could not check PyPI: ${err.message}`;
+        updateBanner.classList.remove("hidden");
+      } finally {
+        checkUpdateBtn.disabled = false;
+        checkUpdateBtn.textContent = "Check for updates";
+      }
+    });
+
+    function fmtDur(sec) {
+      if (!sec || sec < 0) return "";
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderCards(container, items) {
+      container.innerHTML = "";
+      if (!items.length) {
+        container.innerHTML = '<div class="status">No playlists found.</div>';
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const countLabel = item.track_count ? ` • ${item.track_count} tracks` : "";
+        const imgHtml = item.image
+          ? `<img class="cover" src="${escapeHtml(item.image)}" alt="" loading="lazy" />`
+          : `<div class="cover"></div>`;
+
+        card.innerHTML = `
+          <div class="card-top">
+            ${imgHtml}
+            <div class="meta">
+              <h3>${escapeHtml(item.name)}</h3>
+              <div class="info">By ${escapeHtml(item.owner)}${escapeHtml(countLabel)}</div>
+              <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">Open in Spotify ↗</a>
+            </div>
+            <div class="actions">
+              <button class="secondary preview-btn" type="button">Preview tracks</button>
+              <button class="export-btn" type="button">Download .m3u</button>
+              <button class="nas save-nas-btn" type="button">Save to NAS</button>
+            </div>
+          </div>
+          <div class="card-msg hidden"></div>
+          <div class="preview hidden"></div>
+        `;
+
+        const previewBtn = card.querySelector(".preview-btn");
+        const exportBtn = card.querySelector(".export-btn");
+        const saveNasBtn = card.querySelector(".save-nas-btn");
+        const cardMsg = card.querySelector(".card-msg");
+        const previewDiv = card.querySelector(".preview");
+
+        previewBtn.addEventListener("click", async () => {
+          if (!previewDiv.classList.contains("hidden")) {
+            previewDiv.classList.add("hidden");
+            previewBtn.textContent = "Preview tracks";
+            return;
+          }
+          const cap = getActiveLimit();
+          const previewCap = cap === 0 ? 100 : Math.min(cap, 100);
+          previewBtn.disabled = true;
+          previewBtn.textContent = "Loading…";
+          try {
+            const r = await fetch(`/api/preview?id=${encodeURIComponent(item.id)}&limit=${previewCap}`);
+            const data = await r.json();
+            if (!r.ok) throw new Error(data.detail || "Preview failed");
+            const note = cap === 0 && data.count >= 100
+              ? `Showing first ${data.count} tracks (All tracks will be included in export):`
+              : `Showing ${data.count} track(s) matching current cap:`;
+            const listHtml = data.tracks
+              .map(t => `<li>${escapeHtml(t.artist ? `${t.artist} — ${t.title}` : t.title)}<span class="dur">${fmtDur(t.duration_sec)}</span></li>`)
+              .join("");
+            previewDiv.innerHTML = `<div class="hint" style="margin:0;">${note}</div><ol>${listHtml}</ol>`;
+            previewDiv.classList.remove("hidden");
+            previewBtn.textContent = "Hide preview";
+          } catch (err) {
+            previewDiv.innerHTML = `<div class="status err">${escapeHtml(err.message)}</div>`;
+            previewDiv.classList.remove("hidden");
+            previewBtn.textContent = "Preview tracks";
+          } finally {
+            previewBtn.disabled = false;
+          }
+        });
+
+        exportBtn.addEventListener("click", () => {
+          const cap = getActiveLimit();
+          window.location.href = `/api/export?id=${encodeURIComponent(item.id)}&limit=${cap}`;
+        });
+
+        saveNasBtn.addEventListener("click", async () => {
+          saveNasBtn.disabled = true;
+          saveNasBtn.textContent = "Saving…";
+          cardMsg.classList.add("hidden");
+          try {
+            const r = await fetch("/api/save-to-nas", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: item.id, limit: getActiveLimit() }),
+            });
+            const data = await r.json();
+            if (!r.ok) throw new Error(data.detail || "Save failed");
+            cardMsg.className = "card-msg ok";
+            cardMsg.textContent = `Saved ${data.tracks} track(s) to NAS → ${data.filename}`;
+            cardMsg.classList.remove("hidden");
+            saveNasBtn.textContent = "Saved ✓";
+            setTimeout(() => { saveNasBtn.textContent = "Save to NAS"; }, 2500);
+          } catch (err) {
+            cardMsg.className = "card-msg err";
+            cardMsg.textContent = err.message;
+            cardMsg.classList.remove("hidden");
+            saveNasBtn.textContent = "Save to NAS";
+          } finally {
+            saveNasBtn.disabled = false;
+          }
+        });
+
+        container.appendChild(card);
+      }
+    }
+
+    // Search Mode
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const resultCount = document.getElementById("resultCount");
+    const searchBtn = document.getElementById("searchBtn");
+    const searchStatus = document.getElementById("searchStatus");
+    const searchResults = document.getElementById("searchResults");
+
+    searchForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = searchInput.value.trim();
+      if (!q) return;
+      searchBtn.disabled = true;
+      searchStatus.className = "status";
+      searchStatus.textContent = `Searching Spotify for "${q}"…`;
+      searchResults.innerHTML = "";
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=${resultCount.value}`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Search failed");
+        searchStatus.textContent = `Found ${data.items.length} playlist(s).`;
+        renderCards(searchResults, data.items);
+      } catch (err) {
+        searchStatus.className = "status err";
+        searchStatus.textContent = err.message;
+      } finally {
+        searchBtn.disabled = false;
+      }
+    });
+
+    // Paste URLs Mode
+    const urlsInput = document.getElementById("urlsInput");
+    const loadUrlsBtn = document.getElementById("loadUrlsBtn");
+    const saveAllNasBtn = document.getElementById("saveAllNasBtn");
+    const downloadZipBtn = document.getElementById("downloadZipBtn");
+    const clearUrlsBtn = document.getElementById("clearUrlsBtn");
+    const urlsStatus = document.getElementById("urlsStatus");
+    const urlsResults = document.getElementById("urlsResults");
+
+    loadUrlsBtn.addEventListener("click", async () => {
+      const urls = urlsInput.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!urls.length) return;
+      loadUrlsBtn.disabled = true;
+      saveAllNasBtn.classList.add("hidden");
+      downloadZipBtn.classList.add("hidden");
+      urlsStatus.className = "status";
+      urlsStatus.textContent = `Loading ${urls.length} playlist(s)…`;
+      urlsResults.innerHTML = "";
+      try {
+        const r = await fetch("/api/resolve-urls", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Failed to load URLs");
+        loadedUrlIds = data.items.map(i => i.id).filter(Boolean);
+        let msg = `Loaded ${data.items.length} playlist(s).`;
+        if (data.errors && data.errors.length) {
+          msg += ` (${data.errors.length} failed — check link validity.)`;
+        }
+        urlsStatus.textContent = msg;
+        renderCards(urlsResults, data.items);
+        if (loadedUrlIds.length > 1) {
+          saveAllNasBtn.classList.remove("hidden");
+          downloadZipBtn.classList.remove("hidden");
+        }
+      } catch (err) {
+        urlsStatus.className = "status err";
+        urlsStatus.textContent = err.message;
+      } finally {
+        loadUrlsBtn.disabled = false;
+      }
+    });
+
+    saveAllNasBtn.addEventListener("click", async () => {
+      if (!loadedUrlIds.length) return;
+      saveAllNasBtn.disabled = true;
+      saveAllNasBtn.textContent = "Saving to NAS…";
+      try {
+        const r = await fetch("/api/save-batch-to-nas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: loadedUrlIds, limit: getActiveLimit() }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Batch save failed");
+        urlsStatus.className = "status ok";
+        let msg = `Saved ${data.saved.length} playlist(s) to NAS.`;
+        if (data.failed && data.failed.length) {
+          msg += ` (${data.failed.length} failed.)`;
+        }
+        urlsStatus.textContent = msg;
+      } catch (err) {
+        urlsStatus.className = "status err";
+        urlsStatus.textContent = err.message;
+      } finally {
+        saveAllNasBtn.disabled = false;
+        saveAllNasBtn.textContent = "Save All to NAS";
+      }
+    });
+
+    downloadZipBtn.addEventListener("click", async () => {
+      if (!loadedUrlIds.length) return;
+      downloadZipBtn.disabled = true;
+      downloadZipBtn.textContent = "Building ZIP…";
+      try {
+        const r = await fetch("/api/export-zip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: loadedUrlIds, limit: getActiveLimit() }),
+        });
+        if (!r.ok) throw new Error("ZIP export failed");
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "spotify_playlists_m3u.zip";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        urlsStatus.className = "status err";
+        urlsStatus.textContent = err.message;
+      } finally {
+        downloadZipBtn.disabled = false;
+        downloadZipBtn.textContent = "Download All (.zip)";
+      }
+    });
+
+    clearUrlsBtn.addEventListener("click", () => {
+      urlsInput.value = "";
+      urlsResults.innerHTML = "";
+      urlsStatus.textContent = "";
+      loadedUrlIds = [];
+      saveAllNasBtn.classList.add("hidden");
+      downloadZipBtn.classList.add("hidden");
+    });
+  </script>
+</body>
+</html>
