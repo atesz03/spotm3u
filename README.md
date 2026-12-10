@@ -1,6 +1,6 @@
 # SpotM3U
 
-A lightweight, self-hosted web app for searching public Spotify playlists and exporting them as **Extended M3U (`.m3u`)** files — with **no Spotify account, no OAuth setup, and do API key**.
+A lightweight, self-hosted web app for searching public Spotify playlists and exporting them as **Extended M3U (`.m3u`)** files — with **no Spotify account, no OAuth setup, and no API key**.
 
 Built for self-hosted music libraries where you want clean studio tracklists from Spotify's community playlist database (without pulling long YouTube DJ mixes or AI-generated uploads), ready to import into tools like [Aurral](https://github.com/lklynet/aurral), [Navidrome](https://github.com/navidrome/navidrome), [Jellyfin](https://github.com/jellyfin/jellyfin), or [Plex](https://www.plex.tv/).
 
